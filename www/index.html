@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rubik’s Cube</title>
+<meta name="claude:search" content="A playable 3D Rubik’s cube puzzle. Scramble the cube, then solve it with face-turn buttons or keyboard keys while a move counter runs. Swipe on the cube to turn layers. Includes undo and auto-solve. Also known as a speedcubing practice toy.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f3ef;--fg:#1d1d1b;--mut:#6b6a64;--card:#fff;--bd:#d9d7cf;--ac:#2f6fed;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161615;--fg:#f0eee8;--mut:#9a988f;--card:#222220;--bd:#3a3935;--ac:#6c9bff}}
+:root[data-theme="dark"]{--bg:#161615;--fg:#f0eee8;--mut:#9a988f;--card:#222220;--bd:#3a3935;--ac:#6c9bff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+main{width:100%;max-width:440px;padding:14px}
+h1{font-size:20px;margin:4px 0 10px;text-align:center}
+.stats{display:flex;justify-content:space-around;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px}
+.stats div{text-align:center;font-size:12px;color:var(--mut)}
+.stats b{display:block;font-size:20px;color:var(--fg);font-variant-numeric:tabular-nums}
+#stage{height:310px;perspective:900px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#scene{position:relative;width:0;height:0;transform-style:preserve-3d}
+.cubie{position:absolute;left:-28px;top:-28px;width:56px;height:56px;transform-style:preserve-3d}
+.f{position:absolute;width:56px;height:56px;border:3px solid #0d0d0d;border-radius:9px;backface-visibility:hidden}
+#msg{min-height:22px;text-align:center;font-size:14px;color:var(--mut);margin:2px 0 8px}
+#msg.win{color:#16a34a;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:10px}
+button{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:10px;padding:11px 0;font-size:15px;font-weight:600;cursor:pointer}
+button:active{transform:scale(.95)}
+.acts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.acts button{font-size:13px}
+.acts .p{background:var(--ac);border-color:var(--ac);color:#fff}
+.hint{font-size:12px;color:var(--mut);text-align:center;margin-top:12px;line-height:1.5}
+.top{display:flex;align-items:center;justify-content:center;position:relative}
+.top h1{margin:4px 0 10px}
+#bk{position:absolute;right:0;top:-2px;padding:6px 10px;font-size:18px}
+#book{position:fixed;inset:0;background:var(--bg);z-index:9;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+#book[hidden]{display:none}
+.bh{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--bd)}
+.bh span{display:flex;gap:6px}.bh button{padding:6px 12px;font-size:13px}
+.bh .on{background:var(--ac);border-color:var(--ac);color:#fff}
+.bb{overflow:auto;padding:12px 14px calc(14px + env(safe-area-inset-bottom,0px));max-width:560px;width:100%;margin:0 auto}
+.ogrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:4px;align-items:center;text-align:center}
+.card svg{width:84px;height:84px}.card code{font-size:11.5px;line-height:1.4;word-break:break-word}
+.card button{font-size:12px;padding:6px 14px;margin-top:auto}
+.y{fill:#ffd500;stroke:#0d0d0d;stroke-width:1}.g{fill:#8f8e88;stroke:#0d0d0d;stroke-width:1}
+.tut h3{margin:16px 0 4px;font-size:16px}.tut p,.tut li{font-size:14px;line-height:1.55}
+.tut code{background:var(--card);border:1px solid var(--bd);padding:1px 5px;border-radius:5px}
+.case{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;margin:8px 0;font-size:14px;line-height:1.5}
+.case button{margin-top:6px;padding:7px 14px;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><h1>Rubik’s Cube</h1><button id="bk" title="Algorithm book">📖</button></div>
+<div class="stats"><div>Moves<b id="mv">0</b></div></div>
+<div id="stage"><div id="scene"></div></div>
+<div id="msg">Press Scramble to start.</div>
+<div class="acts">
+<button class="p" id="bs">Scramble</button><button id="bu">Undo</button><button id="bv">Solve</button><button id="br">Reset</button>
+</div>
+<div class="hint">Swipe on the cube to turn a layer. Drag the background to rotate the view freely. Keyboard: U D L R F B, hold Shift for ’.</div>
+</main>
+<div id="book" hidden><div class="bh"><b>Algorithm book</b><span><button data-t="oll" class="on">OLL</button><button data-t="f2l">F2L</button><button id="bx">✕</button></span></div><div class="bb"><div id="oll" class="ogrid"></div><div id="f2l" class="tut" hidden></div></div></div>
+<script>
+const S=56,H=S/2,$=id=>document.getElementById(id);
+const scene=$('scene'),COL={U:'#ffd500',D:'#f5f5f5',F:'#00a651',B:'#0051ba',R:'#ff6a13',L:'#c41e3a'};
+const FACES=[['F',[0,0,1],`translateZ(${H}px)`],['B',[0,0,-1],`rotateY(180deg) translateZ(${H}px)`],['R',[1,0,0],`rotateY(90deg) translateZ(${H}px)`],['L',[-1,0,0],`rotateY(-90deg) translateZ(${H}px)`],['U',[0,-1,0],`rotateX(90deg) translateZ(${H}px)`],['D',[0,1,0],`rotateX(-90deg) translateZ(${H}px)`]];
+const MV={R:[0,[1],1],r:[0,[0,1],1],L:[0,[-1],-1],l:[0,[-1,0],-1],M:[0,[0],-1],U:[1,[-1],-1],u:[1,[-1,0],-1],D:[1,[1],1],d:[1,[0,1],1],E:[1,[0],1],F:[2,[1],1],f:[2,[0,1],1],B:[2,[-1],-1],b:[2,[-1,0],-1],S:[2,[0],1]};
+const I3=[[1,0,0],[0,1,0],[0,0,1]];
+const rot=(a,t)=>{const c=Math.cos(t),s=Math.sin(t);return a==0?[[1,0,0],[0,c,-s],[0,s,c]]:a==1?[[c,0,s],[0,1,0],[-s,0,c]]:[[c,-s,0],[s,c,0],[0,0,1]]};
+const mul=(A,B)=>A.map(r=>[0,1,2].map(j=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
+const mv3=(A,v)=>A.map(r=>r[0]*v[0]+r[1]*v[1]+r[2]*v[2]);
+const rnd=A=>A.map(r=>r.map(Math.round));
+let cubies=[],queue=[],hist=[],busy=false,moves=0,scrambled=false;
+
+function render(c,R){
+  const L=R?mul(R,c.M):c.M,t=mv3(R||I3,c.p).map(v=>v*S);
+  c.el.style.transform=`matrix3d(${L[0][0]},${L[1][0]},${L[2][0]},0,${L[0][1]},${L[1][1]},${L[2][1]},0,${L[0][2]},${L[1][2]},${L[2][2]},0,${t[0]},${t[1]},${t[2]},1)`;
+}
+function init(){
+  scene.innerHTML='';cubies=[];queue=[];hist=[];busy=false;moves=0;scrambled=false;
+  for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){
+    const el=document.createElement('div');el.className='cubie';
+    const st=[];
+    FACES.forEach(([n,v,tr])=>{
+      const f=document.createElement('div');f.className='f';
+      const on=v[0]*x+v[1]*y+v[2]*z===1;
+      f.style.background=on?COL[n]:'#111';f.style.transform=tr;el.appendChild(f);
+      if(on)st.push({n:v,c:n});
+    });
+    scene.appendChild(el);
+    const c={el,p:[x,y,z],M:I3,st};[...el.children].forEach((f,i)=>{f._c=c;f._v=FACES[i][1]});cubies.push(c);render(c);
+  }
+  stats();
+}
+function solved(){
+  const seen={};
+  for(const c of cubies)for(const s of c.st){
+    const n=mv3(c.M,s.n),k=n.join();
+    if(seen[k]&&seen[k]!==s.c)return false;seen[k]=s.c;
+  }
+  return true;
+}
+function push(name,prime,record=true,user=false){
+  if(record)hist.push([name,prime]);
+  queue.push({name,prime,user});run();
+}
+function run(){
+  if(busy||!queue.length)return;
+  busy=true;
+  const q=queue.shift(),[a,ls,d0]=MV[q.name],d=q.prime?-d0:d0;
+  if(q.user&&scrambled)moves++;
+  const layer=cubies.filter(c=>ls.includes(c.p[a])),dur=queue.length>2?60:200,st=performance.now();
+  (function f(now){
+    const k=Math.min(1,(now-st)/dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+    const R=rot(a,d*Math.PI/2*e);layer.forEach(c=>render(c,R));
+    if(k<1)return requestAnimationFrame(f);
+    const Rf=rnd(rot(a,d*Math.PI/2));
+    layer.forEach(c=>{c.M=rnd(mul(Rf,c.M));c.p=mv3(Rf,c.p).map(Math.round);render(c)});
+    busy=false;
+    if(!queue.length&&scrambled&&moves>0&&solved()){
+      scrambled=false;
+      const m=$('msg');m.className='win';m.textContent=`Solved in ${moves} moves!`;
+    }
+    stats();run();
+  })(st);
+}
+function stats(){$('mv').textContent=moves}
+//ENGINE_START
+const parse=s=>{const o=[];(s.match(/[RLUDFBrludbfMSE](2'|2|')?/g)||[]).forEach(t=>{const p=t[1]==="'",two=t[1]==='2';for(let i=0;i<(two?2:1);i++)o.push([t[0],p])});return o};
+const inv=a=>a.slice().reverse().map(([n,p])=>[n,!p]);
+function makeState(){const s=[];for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){const st=[];FACES.forEach(([n,v])=>{if(v[0]*x+v[1]*y+v[2]*z===1)st.push({n:v,c:n})});s.push({p:[x,y,z],M:I3,st,o:[x,y,z]})}return s}
+function applyTo(s,m){const [a,ls,d0]=MV[m[0]],d=m[1]?-d0:d0,R=rnd(rot(a,d*Math.PI/2));s.forEach(c=>{if(ls.includes(c.p[a])){c.M=rnd(mul(R,c.M));c.p=mv3(R,c.p).map(Math.round)}})}
+function diagram(alg){
+  const s=makeState();inv(parse(alg)).forEach(m=>applyTo(s,m));
+  const X=i=>11+(i+1)*16,r=(x,y,w,h,k)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" class="${k}"/>`;
+  let h='<svg viewBox="0 0 70 70">';
+  s.forEach(c=>{if(c.p[1]!==-1)return;const x=X(c.p[0]),y=X(c.p[2]);c.st.forEach(k=>{const n=mv3(c.M,k.n),on=k.c==='U';
+    if(n[1]===-1)h+=r(x,y,15,15,on?'y':'g');
+    else if(on)h+=n[2]===1?r(x,60,15,7,'y'):n[2]===-1?r(x,3,15,7,'y'):n[0]===1?r(60,y,7,15,'y'):r(3,y,7,15,'y')})});
+  return h+'</svg>';
+}
+const OLL=`1 R U2 R2 F R F' U2 R' F R F'
+2 F R U R' U' S R U R' U' f'
+3 f R U R' U' f' U' F R U R' U' F'
+4 f R U R' U' f' U F R U R' U' F'
+5 r' U2 R U R' U r
+6 r U2 R' U' R U' r'
+7 r U R' U R U2 r'
+8 l' U' L U' L' U2 l
+9 R U R' U' R' F R2 U R' U' F'
+10 R U R' U R' F R F' R U2 R'
+11 r' R2 U R' U R U2 R' U M'
+12 r R2' U' R U' R' U2 R U' r' R
+13 F U R U2 R' U' R U R' F'
+14 R' F R U R' F' R F U' F'
+15 l' U' l L' U' L U l' U l
+16 r U r' R U R' U' r U' r'
+17 R U R' U R' F R F' U2 R' F R F'
+18 R U2 R2 F R F' U2 M' U R U' r'
+19 S' R U R' S U' R' F R F'
+20 M U R U R' U' M2 U R U' r'
+21 R U R' U R U' R' U R U2 R'
+22 R U2 R2 U' R2 U' R2 U2 R
+23 R2 D' R U2 R' D R U2 R
+24 r U R' U' r' F R F'
+25 F' r U R' U' r' F R
+26 R U2 R' U' R U' R'
+27 R U R' U R U2 R'
+28 r U R' U' r' R U R U' R'
+29 R U R' U' R U' R' F' U' F R U R'
+30 F U R U2 R' U' R U2 R' U' F'
+31 R' U' F U R U' R' F' R
+32 S R U R' U' R' F R f'
+33 R U R' U' R' F R F'
+34 R U R2 U' R' F R U R U' F'
+35 R U2 R2 F R F' R U2 R'
+36 L' U' L U' L' U L U L F' L' F
+37 F R' F' R U R U' R'
+38 R U R' U R U' R' U' R' F R F'
+39 L F' L' U' L U F U' L'
+40 R' F R U R' U' F' U R
+41 R U R' U R U2 R' F R U R' U' F'
+42 R' U' R U' R' U2 R F R U R' U' F'
+43 R' U' F' U F R
+44 f R U R' U' f'
+45 F R U R' U' F'
+46 R' U' R' F R F' U R
+47 F' L' U' L U L' U' L U F
+48 F R U R' U' R U R' U' F'
+49 r U' r2 U r2 U r2 U' r
+50 r' U r2 U' r2 U' r2 U r'
+51 F U R U' R' U R U' R' F'
+52 R U R' U R U' B U' B' R'
+53 l' U' L U' L' U L U' L' U2 l
+54 r U R' U R U' R' U R U2 r'
+55 R' F R U R U' R2 F' R2 U' R' U R U R'
+56 r U r' U R U' R' U R U' R' r U' r'
+57 R U R' U' M' U R U' r'`.split('\n').map(l=>{const i=l.indexOf(' ');return[l.slice(0,i),l.slice(i+1)]});
+//ENGINE_END
+const F2L_HTML=`<h3>What is F2L?</h3><p>F2L means “first two layers.” After the white cross, you solve the bottom two layers together by inserting four <b>pairs</b>. A pair is a white corner plus the edge that shares its two side colors, like the white–green–orange corner and the green–orange edge. Each pair goes into one of the four slots between the cross edges.</p>
+<h3>The method</h3><ol><li>Make the white cross on the bottom, each edge matching its side center.</li><li>Pick a pair and turn the whole cube until its slot is front-right.</li><li>Get both pieces into the top layer. If one is stuck in a wrong slot, <code>R U R’</code> pops it out.</li><li>Turn the top layer until the corner and edge touch with matching colors. That is a joined pair.</li><li>Insert the joined pair with one of the moves below.</li><li>Turn the cube and repeat for the other three slots.</li></ol>
+<h3>Four starter cases</h3><p>The slot is front-right. Tap Try it to set a case up on the cube, then solve it with the moves shown.</p>
+<div class="case"><b>Joined pair, front</b><br>Corner top-front-left with white facing left. The edge sits next to it, and both show green on top and orange on the front.<br><code>R U’ R’</code><br><button data-a="R U' R'" data-l="Joined pair (front)">Try it</button></div>
+<div class="case"><b>Joined pair, right</b><br>Corner top-back-right with white facing back. The edge is at top-right, and both show green facing right and orange on top.<br><code>F’ U F</code><br><button data-a="F' U F" data-l="Joined pair (right)">Try it</button></div>
+<div class="case"><b>Split pair: corner white right</b><br>Corner top-front-right with white facing right. The edge is at the top back with its green sticker up.<br><code>R U R’</code><br><button data-a="R U R'" data-l="Split pair (white right)">Try it</button></div>
+<div class="case"><b>Split pair: corner white front</b><br>Corner top-front-right with white facing front. The edge is at the top left with its orange sticker up.<br><code>F’ U’ F</code><br><button data-a="F' U' F" data-l="Split pair (white front)">Try it</button></div>
+<h3>Tips</h3><p>For the front-left slot, mirror the moves: <code>R U’ R’</code> becomes <code>L’ U L</code>, and <code>F’ U F</code> becomes <code>F U’ F’</code>. Look for your next pair while you finish the current one, and keep practicing before you move on to OLL.</p>`;
+const bk=$('book');
+function closeBook(){bk.hidden=true}
+function tab(t){$('oll').hidden=t!=='oll';$('f2l').hidden=t!=='f2l';bk.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t))}
+function setupCase(alg,label){
+  init();inv(parse(alg)).forEach(([n,p])=>push(n,p,true,false));
+  const m=$('msg');m.className='';m.textContent=`${label} is set up. Fix it with: ${alg}`;closeBook();
+}
+$('bk').onclick=()=>{bk.hidden=false;if(!bk.dataset.b){bk.dataset.b=1;
+  $('oll').innerHTML=OLL.map(([n,a])=>`<div class="card">${diagram(a)}<b>OLL ${n}</b><code>${a}</code><button data-a="${a}" data-l="OLL ${n}">Try it</button></div>`).join('');
+  $('f2l').innerHTML=F2L_HTML}};
+bk.onclick=e=>{const b=e.target.closest('button[data-a]'),t=e.target.closest('[data-t]');if(b)setupCase(b.dataset.a,b.dataset.l);else if(t)tab(t.dataset.t);else if(e.target.id==='bx')closeBook()};
+
+$('bs').onclick=()=>{
+  init();scrambled=true;
+  const m=$('msg');m.className='';m.textContent='Solve it! Moves are counted as you go.';
+  let last='';
+  for(let i=0;i<22;i++){let n;do{n='UDLRFB'[Math.floor(Math.random()*6)]}while(n===last);last=n;push(n,Math.random()<.5,true,false)}
+};
+$('br').onclick=()=>{init();const m=$('msg');m.className='';m.textContent='Press Scramble to start.'};
+$('bu').onclick=()=>{if(busy||queue.length||!hist.length)return;const [n,p]=hist.pop();push(n,!p,false,false);if(moves>0&&scrambled)moves--;stats()};
+$('bv').onclick=()=>{
+  if(busy||queue.length||!hist.length)return;
+  scrambled=false;
+  const h=hist.slice().reverse();hist=[];
+  h.forEach(([n,p])=>push(n,!p,false,false));
+  const m=$('msg');m.className='';m.textContent='Auto-solving…';
+};
+addEventListener('keydown',e=>{const k=e.key.toUpperCase();if(MV[k]&&!e.metaKey&&!e.ctrlKey)push(k,e.shiftKey,true,true)});
+
+let V=mul(rot(0,-28*Math.PI/180),rot(1,-35*Math.PI/180)),drag=null,sg=null;
+const view=()=>scene.style.transform=`matrix3d(${V[0][0]},${V[1][0]},${V[2][0]},0,${V[0][1]},${V[1][1]},${V[2][1]},0,${V[0][2]},${V[1][2]},${V[2][2]},0,0,0,0,1)`;
+const stage=$('stage');
+stage.onpointerdown=e=>{const f=e.target.closest&&e.target.closest('.f');let n=null;
+  if(f&&f._c&&!busy&&!queue.length){n=mv3(f._c.M,f._v);if(!n.some((v,i)=>v&&v===f._c.p[i]))n=null}
+  stage.setPointerCapture(e.pointerId);
+  if(n)sg={c:f._c,n,x:e.clientX,y:e.clientY,done:false};else{drag=[e.clientX,e.clientY];stage.style.cursor='grabbing'}};
+stage.onpointermove=e=>{if(sg){if(!sg.done&&Math.hypot(e.clientX-sg.x,e.clientY-sg.y)>14){sg.done=true;swipe(sg,e.clientX-sg.x,e.clientY-sg.y)}return}if(!drag)return;const k=Math.PI/180*.6;V=mul(mul(rot(0,-(e.clientY-drag[1])*k),rot(1,(e.clientX-drag[0])*k)),V);drag=[e.clientX,e.clientY];view()};
+stage.onpointerup=stage.onpointercancel=()=>{drag=null;sg=null;stage.style.cursor='grab'};
+function proj(v){const w=mv3(V,v);return[w[0],w[1]]}
+function swipe(sg,dx,dy){
+  const {c,n}=sg,k=n.findIndex(v=>v!==0),axes=[0,1,2].filter(i=>i!==k);let best=null;
+  axes.forEach(t=>{const e=[0,0,0];e[t]=1;const q=proj(e),dot=q[0]*dx+q[1]*dy;if(!best||Math.abs(dot)>Math.abs(best.dot))best={t,dot}});
+  const t=best.t,s=Math.sign(best.dot),a=axes.find(i=>i!==t),r=c.p.map((v,i)=>v+n[i]);
+  const v=a===0?[0,-r[2],r[1]]:a===1?[r[2],0,-r[0]]:[-r[1],r[0],0],d=Math.sign(v[t]*s),l=c.p[a];
+  const [nm,mv]=Object.entries(MV).find(([,m])=>m[0]===a&&m[1].length===1&&m[1][0]===l);
+  push(nm,d!==mv[2],true,true);
+}
+view();init();
+</script>
+</body>
+</html>
